@@ -1,0 +1,9 @@
+node_modules
+npm-debug.log
+.dockerignore
+.git
+.gitignore
+.env
+backend_*.log
+server_*.log
+frontend/node_modules

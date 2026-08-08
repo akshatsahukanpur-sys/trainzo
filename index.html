@@ -1,0 +1,772 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Trainzo - Smart Train Tracking Platform</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; background: #F7F8FA; color: #1a1a2e; }
+
+    /* Navbar */
+    .navbar { background: #0F2E4C; padding: 0 24px; height: 60px; display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 100; }
+    .logo { display: flex; align-items: center; gap: 8px; color: white; font-weight: 700; font-size: 20px; letter-spacing: 1px; }
+    .logo-icon { width: 32px; height: 32px; background: #1E8E5C; border-radius: 6px; display: flex; align-items: center; justify-content: center; }
+    .logo-icon svg { width: 20px; height: 20px; fill: white; }
+    .logo-accent { color: #1E8E5C; }
+    .nav-links { display: flex; gap: 24px; list-style: none; }
+    .nav-links a { color: white; text-decoration: none; font-size: 14px; font-weight: 500; padding: 4px 0; border-bottom: 2px solid transparent; }
+    .nav-links a:hover, .nav-links a.active { border-bottom-color: #1E8E5C; color: #1E8E5C; }
+    .nav-links a.active::after { content: ' ▾'; font-size: 10px; }
+
+    /* Buttons */
+    .btn { padding: 10px 20px; border: none; border-radius: 8px; font-weight: 600; font-size: 14px; cursor: pointer; transition: all 0.2s; }
+    .btn-primary { background: #1E8E5C; color: white; }
+    .btn-primary:hover { background: #168a4f; }
+    .btn-outline { background: transparent; border: 1px solid #E5E7EB; color: #1a1a2e; }
+    .btn-outline:hover { border-color: #1E8E5C; color: #1E8E5C; }
+
+    /* Hero */
+    .hero { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; padding: 60px 24px; max-width: 1200px; margin: 0 auto; align-items: center; }
+    .hero-content h1 { font-size: 48px; font-weight: 800; line-height: 1.1; margin-bottom: 16px; }
+    .hero-content h1 span { color: #1E8E5C; }
+    .hero-content p { font-size: 16px; color: #6b7280; margin-bottom: 24px; }
+    .search-bar { display: flex; background: white; border-radius: 50px; padding: 6px; box-shadow: 0 4px 20px rgba(0,0,0,0.08); border: 1px solid #E5E7EB; }
+    .search-bar input { flex: 1; border: none; padding: 14px 20px; font-size: 15px; outline: none; background: transparent; }
+    .search-bar button { padding: 14px 28px; border-radius: 50px; }
+    .search-hints { display: flex; gap: 16px; margin-top: 16px; font-size: 12px; color: #6b7280; }
+    .search-hints span { display: flex; align-items: center; gap: 4px; }
+    .hero-illustration { text-align: center; }
+    .hero-illustration svg { width: 100%; max-width: 400px; }
+
+    /* Feature Cards */
+    .features { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; padding: 0 24px 40px; max-width: 1200px; margin: 0 auto; }
+    .feature-card { background: white; border-radius: 12px; padding: 24px; border: 1px solid #E5E7EB; text-align: center; cursor: pointer; transition: all 0.2s; }
+    .feature-card:hover { box-shadow: 0 4px 12px rgba(0,0,0,0.1); transform: translateY(-2px); }
+    .feature-icon { width: 48px; height: 48px; border-radius: 12px; display: flex; align-items: center; justify-content: center; margin: 0 auto 12px; }
+    .feature-icon svg { width: 24px; height: 24px; }
+    .feature-card h3 { font-size: 14px; font-weight: 700; margin-bottom: 4px; }
+    .feature-card p { font-size: 12px; color: #6b7280; }
+
+    /* Popular Searches */
+    .popular { padding: 0 24px 40px; max-width: 1200px; margin: 0 auto; }
+    .popular h3 { font-size: 14px; font-weight: 600; color: #6b7280; margin-bottom: 12px; }
+    .popular-chips { display: flex; gap: 8px; flex-wrap: wrap; }
+    .chip { padding: 8px 16px; background: white; border: 1px solid #E5E7EB; border-radius: 50px; font-size: 13px; cursor: pointer; transition: all 0.2s; }
+    .chip:hover { border-color: #1E8E5C; color: #1E8E5C; }
+
+    /* Trust Strip */
+    .trust { display: flex; justify-content: center; gap: 48px; padding: 40px 24px; background: white; border-top: 1px solid #E5E7EB; }
+    .trust-item { text-align: center; }
+    .trust-item .icon { width: 40px; height: 40px; background: #e8f5e9; border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 8px; }
+    .trust-item .icon svg { width: 20px; height: 20px; color: #1E8E5C; }
+    .trust-item p { font-size: 13px; font-weight: 600; }
+    .trust-item span { font-size: 11px; color: #6b7280; }
+
+    /* Page sections */
+    .page { display: none; }
+    .page.active { display: block; }
+
+    /* Live Status */
+    .page-header { padding: 32px 24px 16px; max-width: 1200px; margin: 0 auto; }
+    .page-header h2 { font-size: 28px; font-weight: 700; }
+    .page-header p { color: #6b7280; margin-top: 4px; }
+    .search-row { display: flex; gap: 12px; padding: 0 24px; max-width: 1200px; margin: 0 auto 24px; }
+    .search-row input { flex: 1; padding: 12px 16px; border: 1px solid #E5E7EB; border-radius: 8px; font-size: 14px; outline: none; }
+    .search-row input:focus { border-color: #1E8E5C; }
+
+    /* Result Card */
+    .result-card { background: white; border-radius: 12px; padding: 24px; border: 1px solid #E5E7EB; margin: 0 24px 24px; max-width: 1200px; margin-left: auto; margin-right: auto; }
+    .result-card-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 20px; }
+    .result-card-header h3 { font-size: 18px; font-weight: 700; }
+    .result-card-header .route { color: #6b7280; font-size: 14px; }
+    .badge { padding: 4px 12px; border-radius: 50px; font-size: 12px; font-weight: 600; }
+    .badge-success { background: #e8f5e9; color: #1E8E5C; }
+    .badge-warning { background: #fff3e0; color: #f57c00; }
+    .badge-danger { background: #ffebee; color: #c62828; }
+    .badge-gray { background: #f5f5f5; color: #6b7280; }
+
+    /* Timeline */
+    .timeline { display: flex; align-items: flex-start; gap: 0; padding: 20px 0; position: relative; }
+    .timeline::before { content: ''; position: absolute; top: 32px; left: 40px; right: 40px; height: 3px; background: #E5E7EB; }
+    .timeline-item { flex: 1; text-align: center; position: relative; z-index: 1; }
+    .timeline-dot { width: 24px; height: 24px; border-radius: 50%; margin: 0 auto 8px; border: 3px solid #E5E7EB; background: white; }
+    .timeline-dot.done { background: #1E8E5C; border-color: #1E8E5C; }
+    .timeline-dot.current { background: #1E8E5C; border-color: #1E8E5C; width: 32px; height: 32px; margin-top: -4px; }
+    .timeline-dot.upcoming { background: white; border-color: #E5E7EB; }
+    .timeline-label { font-size: 11px; font-weight: 600; color: #1a1a2e; }
+    .timeline-time { font-size: 10px; color: #6b7280; margin-top: 2px; }
+
+    /* Station Table */
+    .station-table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+    .station-table th { text-align: left; padding: 12px; font-size: 12px; font-weight: 600; color: #6b7280; border-bottom: 2px solid #E5E7EB; }
+    .station-table td { padding: 12px; font-size: 13px; border-bottom: 1px solid #f5f5f5; }
+    .station-table tr:hover { background: #fafafa; }
+
+    /* PNR Table */
+    .pnr-table { width: 100%; border-collapse: collapse; margin: 16px 0; }
+    .pnr-table th { text-align: left; padding: 10px 12px; font-size: 11px; font-weight: 600; color: #6b7280; background: #f9fafb; border-bottom: 1px solid #E5E7EB; }
+    .pnr-table td { padding: 10px 12px; font-size: 13px; border-bottom: 1px solid #f5f5f5; }
+
+    /* Train Cards */
+    .train-cards { padding: 0 24px; max-width: 1200px; margin: 0 auto; }
+    .train-card { background: white; border-radius: 12px; padding: 20px; border: 1px solid #E5E7EB; margin-bottom: 12px; display: flex; align-items: center; gap: 16px; cursor: pointer; transition: all 0.2s; }
+    .train-card:hover { box-shadow: 0 4px 12px rgba(0,0,0,0.08); }
+    .train-card-left { flex: 1; }
+    .train-card-left h4 { font-size: 15px; font-weight: 700; }
+    .train-card-left .meta { font-size: 12px; color: #6b7280; margin-top: 4px; }
+    .train-card-center { text-align: center; }
+    .train-card-center .time { font-size: 20px; font-weight: 700; }
+    .train-card-center .station { font-size: 12px; color: #6b7280; }
+    .train-card-right { text-align: right; }
+    .train-card-right .duration { font-size: 13px; color: #6b7280; }
+
+    /* Days */
+    .days { display: flex; gap: 4px; margin-top: 8px; }
+    .day-dot { width: 24px; height: 24px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 600; }
+    .day-dot.active { background: #1E8E5C; color: white; }
+    .day-dot.inactive { background: #f5f5f5; color: #9ca3af; }
+
+    /* Classes */
+    .classes { display: flex; gap: 4px; margin-top: 8px; }
+    .class-pill { padding: 4px 8px; background: #f5f5f5; border-radius: 4px; font-size: 11px; font-weight: 600; }
+
+    /* Dashboard */
+    .dashboard-grid { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 16px; padding: 0 24px; max-width: 1200px; margin: 0 auto; }
+    .dash-card { background: white; border-radius: 12px; padding: 20px; border: 1px solid #E5E7EB; }
+    .dash-card h3 { font-size: 14px; font-weight: 700; margin-bottom: 12px; }
+    .saved-trains-row { display: flex; gap: 12px; padding: 0 24px 24px; max-width: 1200px; margin: 0 auto; overflow-x: auto; }
+    .saved-train-card { min-width: 200px; background: white; border-radius: 12px; padding: 16px; border: 1px solid #E5E7EB; flex-shrink: 0; }
+
+    /* Auth */
+    .auth-container { display: flex; justify-content: center; align-items: center; min-height: calc(100vh - 60px); padding: 24px; }
+    .auth-card { background: white; border-radius: 16px; padding: 32px; width: 100%; max-width: 400px; border: 1px solid #E5E7EB; box-shadow: 0 4px 20px rgba(0,0,0,0.08); }
+    .auth-card h2 { font-size: 24px; font-weight: 700; margin-bottom: 8px; }
+    .auth-card .subtext { color: #6b7280; font-size: 14px; margin-bottom: 24px; }
+    .form-group { margin-bottom: 16px; }
+    .form-group label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 6px; }
+    .form-group input { width: 100%; padding: 12px 16px; border: 1px solid #E5E7EB; border-radius: 8px; font-size: 14px; outline: none; }
+    .form-group input:focus { border-color: #1E8E5C; }
+    .auth-card .btn { width: 100%; }
+    .auth-footer { text-align: center; margin-top: 16px; font-size: 14px; color: #6b7280; }
+    .auth-footer a { color: #1E8E5C; text-decoration: none; font-weight: 600; }
+    .back-link { display: inline-flex; align-items: center; gap: 4px; color: #6b7280; font-size: 13px; margin-bottom: 16px; text-decoration: none; cursor: pointer; }
+
+    /* OTP */
+    .otp-inputs { display: flex; gap: 8px; justify-content: center; margin: 20px 0; }
+    .otp-inputs input { width: 48px; height: 56px; text-align: center; font-size: 24px; font-weight: 700; border: 2px solid #E5E7EB; border-radius: 8px; outline: none; }
+    .otp-inputs input:focus { border-color: #1E8E5C; }
+    .otp-timer { text-align: center; color: #6b7280; font-size: 13px; margin-bottom: 16px; }
+
+    /* Filters */
+    .filters { display: flex; gap: 8px; padding: 0 24px; max-width: 1200px; margin: 0 auto 16px; align-items: center; }
+    .filter-chip { padding: 8px 16px; border-radius: 50px; font-size: 13px; font-weight: 500; cursor: pointer; border: 1px solid #E5E7EB; background: white; }
+    .filter-chip.active { background: #1E8E5C; color: white; border-color: #1E8E5C; }
+
+    /* Info bar */
+    .info-bar { background: #e3f2fd; border-radius: 8px; padding: 12px 16px; font-size: 13px; color: #1565c0; margin: 16px 24px; max-width: 1200px; margin-left: auto; margin-right: auto; }
+
+    @media (max-width: 768px) {
+      .hero { grid-template-columns: 1fr; }
+      .features { grid-template-columns: repeat(2, 1fr); }
+      .dashboard-grid { grid-template-columns: 1fr; }
+      .trust { flex-wrap: wrap; gap: 24px; }
+      .nav-links { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <!-- Navbar -->
+  <nav class="navbar">
+    <div class="logo">
+      <div class="logo-icon">
+        <svg viewBox="0 0 24 24"><path d="M4 15.5C4 17.43 5.57 19 7.5 19L6 20.5v.5h12v-.5L16.5 19c1.93 0 3.5-1.57 3.5-3.5V5c0-3.5-3.58-4-8-4s-8 .5-8 4v10.5zm8-11.5c2.21 0 4 .9 4 2s-1.79 2-4 2-4-.9-4-2 1.79-2 4-2zM7.5 17c-.83 0-1.5-.67-1.5-1.5S6.67 14 7.5 14s1.5.67 1.5 1.5S8.33 17 7.5 17zm9 0c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5z"/></svg>
+      </div>
+      TRAIN<span class="logo-accent">ZO</span>
+    </div>
+    <ul class="nav-links">
+      <li><a href="#" class="active" onclick="showPage('home')">Live Status</a></li>
+      <li><a href="#" onclick="showPage('pnr')">PNR Status</a></li>
+      <li><a href="#" onclick="showPage('schedule')">Train Schedule</a></li>
+      <li><a href="#" onclick="showPage('between')">Between Stations</a></li>
+    </ul>
+  </nav>
+
+  <!-- Home Page -->
+  <div id="home" class="page active">
+    <div class="hero">
+      <div class="hero-content">
+        <h1>Smarter Journeys Start with <span>Trainzo</span></h1>
+        <p>Real-time train status, PNR updates, schedules and more — all in one place.</p>
+        <div class="search-bar">
+          <input type="text" placeholder="Search train number, PNR, or station name" id="smartSearch">
+          <button class="btn btn-primary" onclick="handleSmartSearch()">Search</button>
+        </div>
+        <div class="search-hints">
+          <span>10 digits → PNR Status</span>
+          <span>5 digits → Live Status</span>
+          <span>Type station → Between Stations</span>
+        </div>
+      </div>
+      <div class="hero-illustration">
+        <svg viewBox="0 0 400 300" fill="none">
+          <rect width="400" height="300" fill="#F7F8FA"/>
+          <path d="M50 250 L350 250" stroke="#E5E7EB" stroke-width="2"/>
+          <rect x="80" y="180" width="240" height="70" rx="8" fill="#0F2E4C"/>
+          <rect x="90" y="190" width="60" height="40" rx="4" fill="#1E8E5C"/>
+          <rect x="160" y="190" width="60" height="40" rx="4" fill="#1E8E5C"/>
+          <rect x="230" y="190" width="60" height="40" rx="4" fill="#1E8E5C"/>
+          <circle cx="110" cy="260" r="12" fill="#333"/>
+          <circle cx="180" cy="260" r="12" fill="#333"/>
+          <circle cx="250" cy="260" r="12" fill="#333"/>
+          <circle cx="320" cy="260" r="12" fill="#333"/>
+          <rect x="140" y="140" width="120" height="40" rx="6" fill="#0F2E4C"/>
+          <path d="M200 100 L200 140" stroke="#1E8E5C" stroke-width="4"/>
+          <circle cx="200" cy="90" r="15" fill="#1E8E5C" opacity="0.3"/>
+          <path d="M100 160 L300 160 L320 180 L80 180 Z" fill="#1E8E5C" opacity="0.1"/>
+        </svg>
+      </div>
+    </div>
+
+    <div class="features">
+      <div class="feature-card" onclick="showPage('livestatus')">
+        <div class="feature-icon" style="background:#e8f5e9"><svg viewBox="0 0 24 24" fill="#1E8E5C"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/></svg></div>
+        <h3>Live Status</h3>
+        <p>Real-time train running status</p>
+      </div>
+      <div class="feature-card" onclick="showPage('pnr')">
+        <div class="feature-icon" style="background:#fff3e0"><svg viewBox="0 0 24 24" fill="#f57c00"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/></svg></div>
+        <h3>PNR Status</h3>
+        <p>Instant booking status check</p>
+      </div>
+      <div class="feature-card" onclick="showPage('schedule')">
+        <div class="feature-icon" style="background:#e3f2fd"><svg viewBox="0 0 24 24" fill="#1976d2"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/></svg></div>
+        <h3>Train Schedule</h3>
+        <p>View route, time & stoppages</p>
+      </div>
+      <div class="feature-card" onclick="showPage('between')">
+        <div class="feature-icon" style="background:#f3e5f5"><svg viewBox="0 0 24 24" fill="#7b1fa2"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/></svg></div>
+        <h3>Between Stations</h3>
+        <p>Find trains between stations</p>
+      </div>
+    </div>
+
+    <div class="popular">
+      <h3>Popular Searches</h3>
+      <div class="popular-chips">
+        <span class="chip" onclick="searchTrain('12951')">12951 Mumbai Rajdhani</span>
+        <span class="chip" onclick="searchTrain('12627')">12627 Kerala Express</span>
+        <span class="chip" onclick="searchTrain('12259')">12259 Duronto Express</span>
+        <span class="chip">NDLS → BCT</span>
+        <span class="chip">SBC → MAS</span>
+        <span class="chip">View all ›</span>
+      </div>
+    </div>
+
+    <div class="trust">
+      <div class="trust-item">
+        <div class="icon"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/></svg></div>
+        <p>Live & Fast Updates</p>
+        <span>Real-time data</span>
+      </div>
+      <div class="trust-item">
+        <div class="icon"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg></div>
+        <p>Trusted by Commuters</p>
+        <span>10K+ users</span>
+      </div>
+      <div class="trust-item">
+        <div class="icon"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm3.1-9H8.9V6c0-1.71 1.39-3.1 3.1-3.1 1.71 0 3.1 1.39 3.1 3.1v2z"/></svg></div>
+        <p>Secure & Private</p>
+        <span>Your data is safe</span>
+      </div>
+      <div class="trust-item">
+        <div class="icon"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/></svg></div>
+        <p>Easy to Use</p>
+        <span>Simple interface</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Live Status Page -->
+  <div id="livestatus" class="page">
+    <div class="page-header">
+      <h2>Live Train Status</h2>
+      <p>Check real-time running status of any train</p>
+    </div>
+    <div class="search-row">
+      <input type="text" placeholder="Train Number" value="12951" id="liveTrainNo">
+      <input type="date" value="2024-05-15" id="liveDate">
+      <button class="btn btn-primary" onclick="checkLiveStatus()">Check Status</button>
+    </div>
+    <div class="result-card">
+      <div class="result-card-header">
+        <div>
+          <h3>12951 Mumbai Rajdhani Express</h3>
+          <p class="route">NDLS → MMCT</p>
+        </div>
+        <span class="badge badge-success">On Time</span>
+      </div>
+      <p style="font-size:13px;color:#6b7280;margin-bottom:20px">Running on time</p>
+      <div class="timeline">
+        <div class="timeline-item"><div class="timeline-dot done"></div><div class="timeline-label">NDLS</div><div class="timeline-time">Dep 17:00</div></div>
+        <div class="timeline-item"><div class="timeline-dot done"></div><div class="timeline-label">MTJ</div><div class="timeline-time">19:18</div></div>
+        <div class="timeline-item"><div class="timeline-dot done"></div><div class="timeline-label">BTE</div><div class="timeline-time">21:50</div></div>
+        <div class="timeline-item"><div class="timeline-dot done"></div><div class="timeline-label">KOTA</div><div class="timeline-time">23:20</div></div>
+        <div class="timeline-item"><div class="timeline-dot current"></div><div class="timeline-label" style="font-weight:700">NGP</div><div class="timeline-time">ETA 23:40</div></div>
+        <div class="timeline-item"><div class="timeline-dot upcoming"></div><div class="timeline-label">BPL</div><div class="timeline-time">Arr 03:25</div></div>
+        <div class="timeline-item"><div class="timeline-dot upcoming"></div><div class="timeline-label">MMCT</div><div class="timeline-time">Arr 08:35</div></div>
+      </div>
+      <div style="margin-top:16px;padding:16px;background:#f9fafb;border-radius:8px;display:flex;align-items:center;gap:12px">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="#1E8E5C"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/></svg>
+        <div><strong>Nagpur (NGP)</strong><br><span style="font-size:12px;color:#6b7280">ETA 23:40 | Platform: 5</span></div>
+      </div>
+      <table class="station-table">
+        <thead><tr><th>Station</th><th>Day</th><th>Scheduled</th><th>Actual</th><th>Delay</th><th>Status</th><th>Platform</th></tr></thead>
+        <tbody>
+          <tr><td>NDLS</td><td>1</td><td>17:00</td><td>17:00</td><td>-</td><td><span class="badge badge-success">Departed</span></td><td>16</td></tr>
+          <tr><td>MTJ</td><td>1</td><td>19:18</td><td>19:20</td><td style="color:#f57c00">+2m</td><td><span class="badge badge-success">Departed</span></td><td>2</td></tr>
+          <tr><td>BTE</td><td>1</td><td>21:50</td><td>21:53</td><td style="color:#f57c00">+3m</td><td><span class="badge badge-success">Departed</span></td><td>3</td></tr>
+          <tr><td>KOTA</td><td>1</td><td>23:20</td><td>23:19</td><td>-1m</td><td><span class="badge badge-success">Departed</span></td><td>1</td></tr>
+          <tr><td><strong>NGP</strong></td><td>1</td><td>23:40</td><td>-</td><td>-</td><td><span class="badge badge-warning">Running</span></td><td>5</td></tr>
+          <tr><td>BPL</td><td>2</td><td>03:25</td><td>-</td><td>-</td><td><span class="badge badge-gray">Upcoming</span></td><td>4</td></tr>
+          <tr><td>MMCT</td><td>2</td><td>08:35</td><td>-</td><td>-</td><td><span class="badge badge-gray">Upcoming</span></td><td>5</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- PNR Status Page -->
+  <div id="pnr" class="page">
+    <div class="page-header">
+      <h2>PNR Status</h2>
+      <p>Get instant status of your booking</p>
+    </div>
+    <div class="search-row">
+      <input type="text" placeholder="Enter 10-digit PNR" value="6123456789" id="pnrNo">
+      <button class="btn btn-primary" onclick="checkPNR()">Check PNR</button>
+    </div>
+    <div class="result-card">
+      <div class="result-card-header">
+        <div>
+          <h3>PNR: 6123456789</h3>
+          <p class="route">12951 Mumbai Rajdhani Express • NDLS → MMCT • 15 May 2024</p>
+        </div>
+        <span class="badge badge-success">Chart Prepared</span>
+      </div>
+      <table class="pnr-table">
+        <thead><tr><th>#</th><th>Booking Status</th><th>Current Status</th><th>Coach/Berth</th></tr></thead>
+        <tbody>
+          <tr><td>1</td><td><span class="badge badge-warning">WL 12</span></td><td><span class="badge badge-success">CNF</span></td><td>B3 / 21 (LB)</td></tr>
+          <tr><td>2</td><td><span class="badge badge-warning">WL 15</span></td><td><span class="badge badge-success">CNF</span></td><td>B3 / 22 (UB)</td></tr>
+          <tr><td>3</td><td><span class="badge badge-warning">WL 18</span></td><td><span class="badge badge-danger">RAC 2</span></td><td>-</td></tr>
+          <tr><td>4</td><td><span class="badge badge-warning">WL 22</span></td><td><span class="badge badge-danger">RAC 2</span></td><td>-</td></tr>
+        </tbody>
+      </table>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:16px">
+        <div style="display:flex;align-items:center;gap:8px;font-size:13px;color:#1E8E5C">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>
+          <span>Chart Prepared • Updated 2 mins ago</span>
+        </div>
+        <div style="display:flex;gap:8px">
+          <button class="btn btn-outline">Copy Result</button>
+          <button class="btn btn-outline">Share Result</button>
+        </div>
+      </div>
+    </div>
+    <div class="info-bar">ℹ️ Note: Make sure to carry a valid ID proof while traveling.</div>
+  </div>
+
+  <!-- Train Schedule Page -->
+  <div id="schedule" class="page">
+    <div class="page-header">
+      <h2>Train Schedule</h2>
+      <p>View route, time & stoppages of any train</p>
+    </div>
+    <div class="search-row">
+      <input type="text" placeholder="Train Number" value="12951" id="scheduleTrainNo">
+      <button class="btn btn-primary" onclick="getSchedule()">Get Schedule</button>
+    </div>
+    <div class="result-card">
+      <h3 style="margin-bottom:16px">12951 Mumbai Rajdhani Express (NDLS → MMCT)</h3>
+      <table class="station-table">
+        <thead><tr><th>Station</th><th>Day</th><th>Arr.</th><th>Dep.</th><th>Halt</th><th>Distance</th></tr></thead>
+        <tbody>
+          <tr><td>NDLS</td><td>1</td><td>-</td><td>17:00</td><td>-</td><td>0 km</td></tr>
+          <tr><td>MTJ</td><td>1</td><td>19:18</td><td>19:20</td><td>2m</td><td>419 km</td></tr>
+          <tr><td>BTE</td><td>1</td><td>21:50</td><td>21:52</td><td>2m</td><td>543 km</td></tr>
+          <tr><td>KOTA</td><td>1</td><td>23:15</td><td>23:22</td><td>7m</td><td>791 km</td></tr>
+          <tr><td>NGP</td><td>2</td><td>02:15</td><td>02:25</td><td>10m</td><td>1090 km</td></tr>
+          <tr><td>BPL</td><td>2</td><td>03:25</td><td>03:33</td><td>8m</td><td>1395 km</td></tr>
+          <tr><td>MMCT</td><td>2</td><td>08:35</td><td>-</td><td>-</td><td>1384 km</td></tr>
+        </tbody>
+      </table>
+      <p style="margin-top:12px;font-size:12px;color:#9ca3af">Source: Offline Schedule | Timings are subject to change.</p>
+    </div>
+  </div>
+
+  <!-- Between Stations Page -->
+  <div id="between" class="page">
+    <div class="page-header">
+      <h2>Trains Between Stations</h2>
+      <p>Find trains running between two stations</p>
+    </div>
+    <div class="search-row" style="flex-wrap:wrap">
+      <input type="text" placeholder="From Station" value="New Delhi (NDLS)" style="flex:1;min-width:150px" id="fromStation">
+      <button class="btn btn-outline" onclick="swapStations()">⇄</button>
+      <input type="text" placeholder="To Station" value="Mumbai Central (MMCT)" style="flex:1;min-width:150px" id="toStation">
+      <input type="date" value="2024-05-15">
+      <button class="btn btn-primary" onclick="searchBetween()">Search</button>
+    </div>
+    <div class="filters">
+      <span class="filter-chip active">All Time</span>
+      <span class="filter-chip">Morning (00:00-12:00)</span>
+      <span class="filter-chip">Afternoon (12:00-18:00)</span>
+      <span class="filter-chip">Evening (18:00-24:00)</span>
+      <button class="btn btn-outline" style="margin-left:auto;padding:6px 12px;font-size:12px">Filters</button>
+    </div>
+    <div class="train-cards">
+      <div class="train-card">
+        <div style="color:#1E8E5C"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M4 15.5C4 17.43 5.57 19 7.5 19L6 20.5v.5h12v-.5L16.5 19c1.93 0 3.5-1.57 3.5-3.5V5c0-3.5-3.58-4-8-4s-8 .5-8 10.5z"/></svg></div>
+        <div class="train-card-left">
+          <h4>12951 Mumbai Rajdhani</h4>
+          <div class="meta">NDLS → MMCT • Dep 17:00 → Arr 08:35</div>
+          <div class="days">
+            <span class="day-dot active">M</span><span class="day-dot active">T</span><span class="day-dot active">W</span><span class="day-dot active">T</span><span class="day-dot active">F</span><span class="day-dot active">S</span><span class="day-dot active">S</span>
+          </div>
+        </div>
+        <div class="train-card-right">
+          <div class="duration">~16h 25m</div>
+          <div class="classes">
+            <span class="class-pill">1A</span><span class="class-pill">2A</span><span class="class-pill">3A</span>
+          </div>
+          <div style="margin-top:8px;color:#9ca3af">›</div>
+        </div>
+      </div>
+      <div class="train-card">
+        <div style="color:#1E8E5C"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M4 15.5C4 17.43 5.57 19 7.5 19L6 20.5v.5h12v-.5L16.5 19c1.93 0 3.5-1.57 3.5-3.5V5c0-3.5-3.58-4-8-4s-8 .5-8 10.5z"/></svg></div>
+        <div class="train-card-left">
+          <h4>12903 Golden Temple Mail</h4>
+          <div class="meta">NDLS → MMCT • Dep 21:15 → Arr 05:20</div>
+          <div class="days">
+            <span class="day-dot active">M</span><span class="day-dot active">T</span><span class="day-dot active">W</span><span class="day-dot active">T</span><span class="day-dot active">F</span><span class="day-dot active">S</span><span class="day-dot active">S</span>
+          </div>
+        </div>
+        <div class="train-card-right">
+          <div class="duration">~32h 05m</div>
+          <div class="classes">
+            <span class="class-pill">SL</span><span class="class-pill">3A</span><span class="class-pill">2A</span>
+          </div>
+          <div style="margin-top:8px;color:#9ca3af">›</div>
+        </div>
+      </div>
+      <div class="train-card">
+        <div style="color:#1E8E5C"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M4 15.5C4 17.43 5.57 19 7.5 19L6 20.5v.5h12v-.5L16.5 19c1.93 0 3.5-1.57 3.5-3.5V5c0-3.5-3.58-4-8-4s-8 .5-8 10.5z"/></svg></div>
+        <div class="train-card-left">
+          <h4>12953 August Kranti Rajdhani</h4>
+          <div class="meta">NDLS → MMCT • Dep 17:15 → Arr 08:38</div>
+          <div class="days">
+            <span class="day-dot active">M</span><span class="day-dot inactive">T</span><span class="day-dot inactive">W</span><span class="day-dot inactive">T</span><span class="day-dot inactive">F</span><span class="day-dot inactive">S</span><span class="day-dot inactive">S</span>
+          </div>
+        </div>
+        <div class="train-card-right">
+          <div class="duration">~15h 23m</div>
+          <div class="classes">
+            <span class="class-pill">1A</span><span class="class-pill">2A</span><span class="class-pill">3A</span>
+          </div>
+          <div style="margin-top:8px;color:#9ca3af">›</div>
+        </div>
+      </div>
+    </div>
+    <p style="text-align:center;padding:24px;font-size:12px;color:#9ca3af">Seat availability isn't available — check IRCTC directly.</p>
+  </div>
+
+  <!-- Dashboard Page -->
+  <div id="dashboard" class="page">
+    <div class="page-header">
+      <h2>Dashboard</h2>
+      <p>Welcome back, Ramesh Kumar!</p>
+    </div>
+    <div class="dashboard-grid">
+      <div class="dash-card" style="grid-row:span 2">
+        <h3>🚆 Next Saved Train</h3>
+        <div style="padding:12px 0">
+          <h4 style="font-size:16px;font-weight:700">12951 Mumbai Rajdhani</h4>
+          <p style="font-size:12px;color:#6b7280;margin:4px 0">NDLS → MMCT • Tomorrow</p>
+          <div class="timeline" style="margin:16px 0;transform:scale(0.85);transform-origin:left">
+            <div class="timeline-item"><div class="timeline-dot done"></div><div class="timeline-label">NDLS</div></div>
+            <div class="timeline-item"><div class="timeline-dot done"></div><div class="timeline-label">NGP</div></div>
+            <div class="timeline-item"><div class="timeline-dot current"></div><div class="timeline-label">MMCT</div></div>
+          </div>
+          <p style="font-size:12px;color:#1E8E5C;font-weight:600">Running on time</p>
+        </div>
+        <button class="btn btn-primary" style="width:100%;margin-top:8px">View Full Status</button>
+      </div>
+      <div class="dash-card">
+        <h3>Recent Searches</h3>
+        <div style="display:flex;flex-direction:column;gap:12px">
+          <div style="display:flex;align-items:center;gap:10px;font-size:13px"><span style="color:#1E8E5C">🎫</span><span>12951 Live Status</span><span style="margin-left:auto;color:#9ca3af;font-size:11px">2m ago</span></div>
+          <div style="display:flex;align-items:center;gap:10px;font-size:13px"><span style="color:#f57c00">📋</span><span>PNR 6123456789</span><span style="margin-left:auto;color:#9ca3af;font-size:11px">10m ago</span></div>
+          <div style="display:flex;align-items:center;gap:10px;font-size:13px"><span style="color:#1976d2">📅</span><span>12301 Schedule</span><span style="margin-left:auto;color:#9ca3af;font-size:11px">1h ago</span></div>
+          <div style="display:flex;align-items:center;gap:10px;font-size:13px"><span style="color:#7b1fa2">📍</span><span>NDLS → MAS</span><span style="margin-left:auto;color:#9ca3af;font-size:11px">2h ago</span></div>
+        </div>
+        <a href="#" style="display:block;margin-top:12px;font-size:12px;color:#1E8E5C;text-decoration:none">View all ›</a>
+      </div>
+      <div class="dash-card">
+        <h3>Profile</h3>
+        <div style="text-align:center;padding:12px 0">
+          <div style="width:48px;height:48px;border-radius:50%;background:#1E8E5C;color:white;display:flex;align-items:center;justify-content:center;font-weight:700;margin:0 auto 8px">RK</div>
+          <p style="font-weight:600">Ramesh Kumar</p>
+          <p style="font-size:11px;color:#9ca3af">ramesh@email.com</p>
+          <p style="font-size:11px;color:#9ca3af">+91 98765 43210</p>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:8px;font-size:13px">
+          <a href="#" style="color:#1a1a2e;text-decoration:none">Edit Profile</a>
+          <a href="#" style="color:#1a1a2e;text-decoration:none">Saved Trains</a>
+          <a href="#" style="color:#1a1a2e;text-decoration:none">Change Password</a>
+          <a href="#" style="color:#c62828;text-decoration:none">Logout</a>
+        </div>
+      </div>
+    </div>
+    <div class="saved-trains-row">
+      <div class="saved-train-card">
+        <h4 style="font-size:13px;font-weight:700">12951 Mumbai Rajdhani</h4>
+        <p style="font-size:11px;color:#6b7280;margin:4px 0">NDLS → MMCT</p>
+        <span class="badge badge-success" style="font-size:10px">On Time</span>
+      </div>
+      <div class="saved-train-card">
+        <h4 style="font-size:13px;font-weight:700">12301 Howrah Rajdhani</h4>
+        <p style="font-size:11px;color:#6b7280;margin:4px 0">HWH → NDLS</p>
+        <span class="badge badge-success" style="font-size:10px">On Time</span>
+      </div>
+      <div class="saved-train-card">
+        <h4 style="font-size:13px;font-weight:700">12627 Kerala Express</h4>
+        <p style="font-size:11px;color:#6b7280;margin:4px 0">NDLS → TVC</p>
+        <span class="badge badge-danger" style="font-size:10px">Delayed 20m</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Login Page -->
+  <div id="login" class="page">
+    <div class="auth-container">
+      <div class="auth-card">
+        <a href="#" class="back-link" onclick="showPage('home')">← Back to home</a>
+        <h2>Login</h2>
+        <p class="subtext">Welcome back! Please login to continue.</p>
+        <div class="form-group">
+          <label>Email Address</label>
+          <input type="email" placeholder="Enter your email" id="loginEmail">
+        </div>
+        <div class="form-group" style="display:flex;justify-content:space-between;align-items:center">
+          <label>Password</label>
+          <a href="#" style="font-size:12px;color:#1E8E5C;text-decoration:none" onclick="showPage('forgot')">Forgot Password?</a>
+        </div>
+        <input type="password" placeholder="Enter your password" id="loginPassword" style="width:100%;padding:12px 16px;border:1px solid #E5E7EB;border-radius:8px;font-size:14px;outline:none;margin-bottom:16px">
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:16px">
+          <input type="checkbox" id="rememberMe" style="width:16px;height:16px">
+          <label for="rememberMe" style="font-size:13px;color:#6b7280">Remember me</label>
+        </div>
+        <button class="btn btn-primary" onclick="handleLogin()">Login</button>
+        <p class="auth-footer">Don't have an account? <a href="#" onclick="showPage('signup')">Sign Up</a></p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Verify OTP Page -->
+  <div id="otp" class="page">
+    <div class="auth-container">
+      <div class="auth-card">
+        <a href="#" class="back-link" onclick="showPage('login')">← Back</a>
+        <h2>Verify OTP</h2>
+        <p class="subtext">Enter the 6-digit code sent to <span id="otpEmail">r******@email.com</span></p>
+        <div class="otp-inputs">
+          <input type="text" maxlength="1" oninput="moveFocus(this,1)">
+          <input type="text" maxlength="1" oninput="moveFocus(this,2)">
+          <input type="text" maxlength="1" oninput="moveFocus(this,3)">
+          <input type="text" maxlength="1" oninput="moveFocus(this,4)">
+          <input type="text" maxlength="1" oninput="moveFocus(this,5)">
+          <input type="text" maxlength="1" oninput="moveFocus(this,6)">
+        </div>
+        <p class="otp-timer">Resend OTP in 00:28</p>
+        <button class="btn btn-primary" onclick="verifyOTP()">Verify & Continue</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Sign Up Page -->
+  <div id="signup" class="page">
+    <div class="auth-container">
+      <div class="auth-card">
+        <a href="#" class="back-link" onclick="showPage('home')">← Back to home</a>
+        <h2>Sign Up</h2>
+        <p class="subtext">Create your Trainzo account</p>
+        <div class="form-group">
+          <label>Full Name</label>
+          <input type="text" placeholder="Enter your full name" id="signupName">
+        </div>
+        <div class="form-group">
+          <label>Email Address</label>
+          <input type="email" placeholder="Enter your email" id="signupEmail">
+        </div>
+        <button class="btn btn-primary" onclick="sendSignupOTP()">Send OTP</button>
+        <p class="auth-footer">Already have an account? <a href="#" onclick="showPage('login')">Login</a></p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Forgot Password Page -->
+  <div id="forgot" class="page">
+    <div class="auth-container">
+      <div class="auth-card">
+        <a href="#" class="back-link" onclick="showPage('login')">← Back</a>
+        <h2>Forgot Password</h2>
+        <p class="subtext">Enter your email to reset password</p>
+        <div class="form-group">
+          <label>Email Address</label>
+          <input type="email" placeholder="Enter your email" id="forgotEmail">
+        </div>
+        <button class="btn btn-primary" onclick="sendForgotOTP()">Send OTP</button>
+        <p class="auth-footer">Remember your password? <a href="#" onclick="showPage('login')">Login</a></p>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const API_BASE = 'http://localhost:4000/api';
+
+    function showPage(pageId) {
+      document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+      document.getElementById(pageId).classList.add('active');
+      document.querySelectorAll('.nav-links a').forEach(a => a.classList.remove('active'));
+    }
+
+    function moveFocus(current, next) {
+      if (current.value.length >= current.maxLength) {
+        const inputs = document.querySelectorAll('.otp-inputs input');
+        if (next < inputs.length) inputs[next].focus();
+      }
+    }
+
+    function handleSmartSearch() {
+      const query = document.getElementById('smartSearch').value.trim();
+      if (!query) return;
+      if (/^\d{10}$/.test(query)) { checkPNR(); }
+      else if (/^\d{4,6}$/.test(query)) { checkLiveStatus(); }
+      else { searchBetween(); }
+    }
+
+    function searchTrain(number) {
+      document.getElementById('liveTrainNo').value = number;
+      showPage('livestatus');
+      checkLiveStatus();
+    }
+
+    function swapStations() {
+      const from = document.getElementById('fromStation');
+      const to = document.getElementById('toStation');
+      [from.value, to.value] = [to.value, from.value];
+    }
+
+    async function checkLiveStatus() {
+      const trainNo = document.getElementById('liveTrainNo').value;
+      try {
+        const res = await fetch(`${API_BASE}/trains/schedule/${trainNo}`);
+        const data = await res.json();
+        if (data.schedule) alert(`Train: ${data.schedule.trainName}\nFrom: ${data.schedule.from}\nTo: ${data.schedule.to}`);
+        else alert('Train not found');
+      } catch (e) { alert('Error: ' + e.message); }
+    }
+
+    async function checkPNR() {
+      const pnr = document.getElementById('pnrNo').value;
+      try {
+        const res = await fetch(`${API_BASE}/trains/pnr/${pnr}`);
+        const data = await res.json();
+        if (data.pnr) alert(`PNR: ${data.pnr.pnr}\nTrain: ${data.pnr.trainName}\nPassengers: ${data.pnr.passengers.length}`);
+        else alert('PNR not found');
+      } catch (e) { alert('Error: ' + e.message); }
+    }
+
+    async function getSchedule() {
+      const trainNo = document.getElementById('scheduleTrainNo').value;
+      try {
+        const res = await fetch(`${API_BASE}/trains/schedule/${trainNo}`);
+        const data = await res.json();
+        if (data.schedule) alert(`Schedule loaded: ${data.schedule.trainName}\nStops: ${data.schedule.route.length}`);
+        else alert('Train not found');
+      } catch (e) { alert('Error: ' + e.message); }
+    }
+
+    async function searchBetween() {
+      try {
+        const res = await fetch(`${API_BASE}/trains/between-stations?from=NDLS&to=BCT`);
+        const data = await res.json();
+        alert(`Found ${data.trains.length} trains`);
+      } catch (e) { alert('Error: ' + e.message); }
+    }
+
+    async function handleLogin() {
+      const email = document.getElementById('loginEmail').value;
+      const password = document.getElementById('loginPassword').value;
+      try {
+        const res = await fetch(`${API_BASE}/auth/login`, {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({ email, password })
+        });
+        const data = await res.json();
+        if (data.token) {
+          localStorage.setItem('token', data.token);
+          showPage('dashboard');
+        } else { alert(data.error || 'Login failed'); }
+      } catch (e) { alert('Error: ' + e.message); }
+    }
+
+    async function sendSignupOTP() {
+      const email = document.getElementById('signupEmail').value;
+      try {
+        const res = await fetch(`${API_BASE}/otp/send`, {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({ email, purpose: 'register' })
+        });
+        const data = await res.json();
+        if (data.ok) showPage('otp');
+        else alert(data.error || 'Failed to send OTP');
+      } catch (e) { alert('Error: ' + e.message); }
+    }
+
+    async function sendForgotOTP() {
+      const email = document.getElementById('forgotEmail').value;
+      try {
+        const res = await fetch(`${API_BASE}/otp/send`, {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({ email, purpose: 'reset' })
+        });
+        const data = await res.json();
+        if (data.ok) showPage('otp');
+        else alert(data.error || 'Failed to send OTP');
+      } catch (e) { alert('Error: ' + e.message); }
+    }
+
+    async function verifyOTP() {
+      const inputs = document.querySelectorAll('.otp-inputs input');
+      const code = Array.from(inputs).map(i => i.value).join('');
+      const email = document.getElementById('signupEmail')?.value || document.getElementById('loginEmail')?.value;
+      try {
+        const res = await fetch(`${API_BASE}/otp/verify`, {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({ email, code, purpose: 'register' })
+        });
+        const data = await res.json();
+        if (data.token) {
+          localStorage.setItem('token', data.token);
+          showPage('dashboard');
+        } else { alert(data.error || 'Invalid OTP'); }
+      } catch (e) { alert('Error: ' + e.message); }
+    }
+  </script>
+</body>
+</html>
