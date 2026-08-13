@@ -29,11 +29,14 @@ const Toast = {
   info(msg) { Toast.show(msg, 'info'); }
 };
 
-function esc(str) {
-  const d = document.createElement('div');
-  d.textContent = str === null || str === undefined ? '' : String(str);
-  return d.innerHTML;
+if (typeof window.esc !== 'function') {
+  window.esc = function(str) {
+    const d = document.createElement('div');
+    d.textContent = str === null || str === undefined ? '' : String(str);
+    return d.innerHTML;
+  };
 }
+var esc = window.esc;
 
 function formatTime(str) { return str || '-'; }
 
@@ -136,14 +139,13 @@ const SmartSearchBar = {
 const LiveTimeline = {
   render(live) {
     const route = live.route || [];
-    const current = live.current;
-    if (!current) return '<div class="timeline"><p style="color:var(--text-muted);">No route data</p></div>';
+    if (!route || route.length === 0) return '<div class="timeline"><p style="color:var(--text-muted);">No route data</p></div>';
     const dots = route.map((stop) => {
       const cls = stop.status === 'done' ? 'done' : (stop.status === 'here' ? 'current' : '');
       return '<div class="dot ' + cls + '"></div>';
-    });
+    }).join('');
     let html = '<div class="timeline">';
-    html += '<div class="track">' + dots.join('') + '</div>';
+    html += '<div class="track">' + dots + '</div>';
     html += '</div>';
     return html;
   }
@@ -153,11 +155,15 @@ const TrainCardList = {
   render(trains, onCardClick) {
     if (!trains || trains.length === 0) return '<div style="text-align:center;padding:var(--sp-6);color:var(--text-muted);">No trains found for this route.</div>';
     return trains.map((t) => {
-      const badge = renderStatusBadge(t.status || 'neutral', t.statusText);
+      const badge = renderStatusBadge(t.status || 'neutral', t.statusText || t.status_text);
+      const trainNumber = t.trainNumber || t.train_number || '';
+      const trainName = t.trainName || t.train_name || '';
+      const departure = t.departure || t.dep || '--:--';
+      const arrival = t.arrival || t.arr || '--:--';
       return '<div class="train-card" onclick="' + (onCardClick ? 'window.app.go(\'' + onCardClick(t) + '\')' : '') + '">' +
-        '<div><div style="font-size:var(--text-md);font-weight:var(--weight-semibold);color:var(--text-primary);">' + esc(formatTime(t.departure)) + ' → ' + esc(formatTime(t.arrival)) + '</div>' +
-        '<div style="font-size:var(--text-sm);color:var(--text-muted);">' + esc(t.trainNumber) + ' · ' + esc(t.trainName) + '</div></div>' +
-        '<div style="text-align:right;">' + badge + '</div>' +
+        '<div><div style="font-size:var(--text-md);font-weight:var(--weight-semibold);color:var(--text-primary);">' + esc(formatTime(departure)) + ' → ' + esc(formatTime(arrival)) + '</div>' +
+        '<div style="font-size:var(--text-sm);color:var(--text-muted);">' + esc(trainNumber) + ' · ' + esc(trainName) + '</div></div>' +
+        '<div style="text-align:right;">' + badge + '</div>'
       '</div>';
     }).join('') + '<div style="margin-top:var(--sp-3);font-size:var(--text-xs);color:var(--text-muted);">Seat availability not available — <a href="https://www.irctc.co.in" target="_blank" style="color:var(--accent);">check IRCTC</a></div>';
   }

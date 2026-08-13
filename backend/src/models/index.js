@@ -153,6 +153,22 @@ const SavedTrain = {
   }
 };
 
+// Saved PNRs
+const SavedPnr = {
+  find(userId) {
+    const db = getDB();
+    return db.prepare('SELECT * FROM saved_pnrs WHERE user_id = ? ORDER BY id DESC').all(userId);
+  },
+  create({ userId, pnr, data }) {
+    const db = getDB();
+    db.prepare('INSERT OR REPLACE INTO saved_pnrs (user_id, pnr, data, created_at) VALUES (?, ?, ?, ?)').run(userId, pnr, data, new Date().toISOString());
+  },
+  deleteOne({ userId, pnr }) {
+    const db = getDB();
+    return db.prepare('DELETE FROM saved_pnrs WHERE user_id = ? AND pnr = ?').run(userId, pnr);
+  }
+};
+
 // OTPs - in-memory store since we need fast access
 const OtpStore = {};
 
@@ -194,5 +210,6 @@ module.exports = {
   PnrCache,
   UserHistory,
   SavedTrain,
+  SavedPnr,
   Otp
 };

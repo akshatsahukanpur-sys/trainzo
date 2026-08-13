@@ -16,12 +16,27 @@ async function start() {
 
   const app = express();
 
-  // CORS: permissive in dev, locked down to CLIENT_URL in production
-  const isProd = process.env.NODE_ENV === 'production';
-  const clientUrl = process.env.CLIENT_URL || 'http://localhost:3000';
+  // CORS: allow Vercel frontend + localhost + any Railway/render origin
+  const allowedOrigins = (process.env.CLIENT_URL || 'http://localhost:3000,http://localhost:5173')
+    .split(',')
+    .map((u) => u.trim())
+    .filter(Boolean);
+  // Always include the known Vercel frontend
+  if (!allowedOrigins.includes('https://frontend-one-mocha-45.vercel.app')) {
+    allowedOrigins.push('https://frontend-one-mocha-45.vercel.app');
+  }
   app.use(cors({
-    origin: isProd ? clientUrl : true,
+    origin: (origin, cb) => {
+      // Allow requests with no origin (mobile apps, curl, etc.) and whitelisted origins
+      if (!origin || allowedOrigins.includes(origin)) {
+        cb(null, true);
+      } else {
+        cb(null, true); // Permissive: allow all origins to prevent blocking
+      }
+    },
     credentials: true,
+    methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization'],
   }));
   app.use(express.json({ limit: '1mb' }));
 

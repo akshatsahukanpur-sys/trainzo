@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Trainzo — Real-time Train Status & PNR</title>
-  <link rel="icon" href="css/image.png" type="image/png" />
+  <link rel="icon" href="css/logo.png" type="image/png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
@@ -12,17 +12,17 @@
   <script>
     (function () {
       try {
-        var t = localStorage.getItem('trainzo-theme') || 'light';
+        var t = localStorage.getItem('trainzo-theme') || 'dark';
         document.documentElement.setAttribute('data-theme', t);
-      } catch (e) { document.documentElement.setAttribute('data-theme', 'light'); }
+      } catch (e) { document.documentElement.setAttribute('data-theme', 'dark'); }
     })();
   </script>
 </head>
 <body>
   <div id="toast-container" aria-live="polite"></div>
-  <aside id="sidebar-container"></aside>
   <div id="topbar" class="topbar"></div>
   <div id="app"></div>
+  <footer id="site-footer-container"></footer>
   <script src="js/config.js"></script>
   <script src="js/api.js"></script>
   <script src="js/components.js"></script>

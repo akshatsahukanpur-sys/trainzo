@@ -95,5 +95,8 @@ window.RailAPI = {
   getSavedTrains: () => apiFetch('/api/user/save-train'),
   saveTrain: (trainNumber) => apiFetch('/api/user/save-train', { method: 'POST', body: JSON.stringify({ trainNumber }) }),
   deleteSavedTrain: (trainNumber) => apiFetch('/api/user/save-train/' + encodeURIComponent(trainNumber), { method: 'DELETE' }),
+  getSavedPnrs: () => apiFetch('/api/user/save-pnr'),
+  savePnr: (pnr, data) => apiFetch('/api/user/save-pnr', { method: 'POST', body: JSON.stringify({ pnr, data }) }),
+  deleteSavedPnr: (pnr) => apiFetch('/api/user/save-pnr/' + encodeURIComponent(pnr), { method: 'DELETE' }),
   updateProfile: (name) => apiFetch('/api/user/profile', { method: 'PUT', body: JSON.stringify({ name }) })
 };

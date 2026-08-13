@@ -11,3 +11,5 @@ backend/backend_err.log
 backend/otp-debug.log
 *.log
 .DS_Store
+
+backend_pid.txt

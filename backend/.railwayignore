@@ -1,0 +1,10 @@
+node_modules/
+.env
+*.log
+otp-debug.log
+server_out.log
+server_err.log
+backend_out.log
+backend_err.log
+data/app.db-shm
+data/app.db-wal

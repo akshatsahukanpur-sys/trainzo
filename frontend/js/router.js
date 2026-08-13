@@ -13,7 +13,7 @@ const routes = [
   { path: '/otp', component: 'otp' }
 ];
 
-const publicRoutes = ['login', 'signup', 'forgot', 'otp', 'landing'];
+const publicRoutes = ['login', 'signup', 'forgot', 'otp', 'landing', 'liveStatus', 'pnr', 'schedule', 'betweenStations'];
 
 function matchRoute(hash) {
   const clean = (hash || window.location.hash || '/').replace(/^#/, '');
@@ -42,34 +42,58 @@ function requireAuth(component) {
 window.RailRouter = {
   current: null,
   render(component) {
-    requireAuth(component);
-    if (!checkAuth(component)) return;
+    try {
+      requireAuth(component);
+      if (!checkAuth(component)) return;
 
-    const app = document.getElementById('app');
-    if (!app) return;
+      const app = document.getElementById('app');
+      if (!app) return;
 
-    const isAuth = ['login', 'signup', 'forgot', 'otp'].includes(component);
-    app.innerHTML = '<div id="page-content"></div>';
+      const isAuth = ['login', 'signup', 'forgot', 'otp'].includes(component);
+      app.innerHTML = '<div id="page-content"></div>';
 
-    this.current = component;
-
-    const topbarEl = document.getElementById('topbar');
-    if (topbarEl) {
       if (isAuth) {
-        topbarEl.innerHTML = '';
-        topbarEl.classList.add('hidden');
+        document.body.classList.add('auth-mode');
       } else {
-        topbarEl.classList.remove('hidden');
-        renderTopbar();
+        document.body.classList.remove('auth-mode');
       }
-    }
 
-    const pageContent = document.getElementById('page-content');
+      this.current = component;
 
-    if (window.RailPages && window.RailPages[component]) {
-      window.RailPages[component](pageContent);
-    } else {
-      pageContent.innerHTML = '<div class="page"><p class="text-muted">Page not found</p></div>';
+      const topbarEl = document.getElementById('topbar');
+      if (topbarEl) {
+        if (isAuth) {
+          topbarEl.innerHTML = '';
+          topbarEl.classList.add('hidden');
+        } else {
+          topbarEl.classList.remove('hidden');
+          renderTopbar();
+        }
+      }
+
+      const pageContent = document.getElementById('page-content');
+
+      if (window.RailPages && window.RailPages[component]) {
+        var result = window.RailPages[component](pageContent);
+        // If the page returns a promise (async), handle errors
+        if (result && typeof result.then === 'function') {
+          result.catch(function(e) {
+            console.error('Page error:', e);
+            pageContent.innerHTML = '<div class="page"><p style="color:#dc2626;">Error loading page: ' + (e.message || 'Unknown error') + '</p></div>';
+          });
+        }
+      } else {
+        pageContent.innerHTML = '<div class="page"><p class="text-muted">Page not found</p></div>';
+      }
+    } catch (e) {
+      console.error('Render error:', e);
+      var app = document.getElementById('app');
+      if (app) {
+        app.innerHTML = '<div style="padding:40px;text-align:center;color:#dc2626;">' +
+          '<h2>Page error</h2><p>' + (e.message || 'Unknown error') + '</p>' +
+          '<button onclick="location.reload()" style="margin-top:16px;padding:8px 16px;background:#1e8e5c;color:#fff;border:none;border-radius:6px;cursor:pointer;">Reload</button>' +
+          '</div>';
+      }
     }
   },
   navigate(path) {
@@ -80,7 +104,6 @@ window.RailRouter = {
     window.addEventListener('hashchange', () => {
       const component = matchRoute(window.location.hash);
       this.render(component);
-      renderSidebar();
     });
     const component = matchRoute(window.location.hash);
     this.render(component);

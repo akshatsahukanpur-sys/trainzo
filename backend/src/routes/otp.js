@@ -1,18 +1,22 @@
 const express = require('express');
 const crypto = require('crypto');
-const nodemailer = require('nodemailer');
+const axios = require('axios');
 const fs = require('fs');
 const { User, Otp } = require('../models');
 const { signToken } = require('../middleware/auth');
 
 const router = express.Router();
 
-const FROM_EMAIL = process.env.FROM_EMAIL || 'noreply@yourapp.com';
+// Always default From to the authenticated sender so delivery is accepted.
+const FROM_EMAIL = process.env.FROM_EMAIL || process.env.BREVO_SENDER_EMAIL || process.env.SMTP_USER || process.env.EMAIL_HOST_USER || 'noreply@yourapp.com';
 const FROM_NAME = process.env.FROM_NAME || 'Trainzo';
 
 function logToFile(msg) {
-  const logPath = require('path').join(__dirname, '..', '..', 'otp-debug.log');
-  fs.appendFileSync(logPath, new Date().toISOString() + ' ' + msg + '\n');
+  try {
+    const logPath = require('path').join(__dirname, '..', '..', 'otp-debug.log');
+    fs.appendFileSync(logPath, new Date().toISOString() + ' ' + msg + '\n');
+  } catch (e) {}
+  console.log('[OTP] ' + msg);
 }
 
 function generateOtp() {
@@ -27,24 +31,69 @@ function isMobile(val) {
   return /^\+?\d{10,15}$/.test(val.replace(/\s/g, ''));
 }
 
-function sendEmail(to, subject, html) {
-  // Use Gmail SMTP (configured via EMAIL_HOST_USER / EMAIL_HOST_PASSWORD)
-  const transporter = nodemailer.createTransport({
-    host: process.env.SMTP_HOST || 'smtp.gmail.com',
-    port: Number(process.env.SMTP_PORT || 587),
-    secure: process.env.SMTP_SECURE === 'true' || false,
-    auth: {
-      user: process.env.SMTP_USER || process.env.EMAIL_HOST_USER,
-      pass: process.env.SMTP_PASS || process.env.EMAIL_HOST_PASSWORD,
-    },
-  });
+async function sendEmail(to, subject, html) {
+  const brevoKey = process.env.BREVO_API_KEY;
+  const errors = [];
 
-  return transporter.sendMail({
-    from: `"${FROM_NAME}" <${FROM_EMAIL}>`,
-    to,
-    subject,
-    html,
-  });
+  // Preferred: Brevo transactional email HTTPS API (works on Railway,
+  // which blocks SMTP ports on Hobby plans). Requires BREVO_API_KEY.
+  if (brevoKey) {
+    try {
+      const r = await axios.post('https://api.brevo.com/v3/smtp/email', {
+        sender: { name: FROM_NAME, email: FROM_EMAIL },
+        to: [{ email: to }],
+        subject,
+        htmlContent: html,
+      }, {
+        headers: {
+          'api-key': brevoKey,
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+        },
+        timeout: 15000,
+      });
+      if (r.data && r.data.messageId) logToFile('Brevo messageId=' + r.data.messageId);
+      return { provider: 'brevo', data: r.data };
+    } catch (e) {
+      const detail = e.response && e.response.data
+        ? (e.response.data.message || JSON.stringify(e.response.data)) : (e.message || String(e));
+      errors.push('Brevo: ' + detail);
+      logToFile('Brevo delivery failed for ' + to + ': ' + detail);
+      if (e.response && e.response.status === 401 && /IP/i.test(detail)) {
+        logToFile('HINT: add the current Railway IP to https://app.brevo.com/security/authorised_ips or disable IP restriction.');
+      }
+    }
+  }
+
+  // Fallback: Gmail SMTP.
+  try {
+    const nodemailer = require('nodemailer');
+    const smtpUser = process.env.SMTP_USER || process.env.EMAIL_HOST_USER;
+    const smtpPass = process.env.SMTP_PASS || process.env.EMAIL_HOST_PASSWORD;
+    const transporter = nodemailer.createTransport({
+      host: process.env.SMTP_HOST || 'smtp.gmail.com',
+      port: Number(process.env.SMTP_PORT || 587),
+      secure: process.env.SMTP_SECURE === 'true' || false,
+      auth: smtpUser ? { user: smtpUser, pass: smtpPass } : undefined,
+      connectionTimeout: 20000,
+      greetingTimeout: 20000,
+      socketTimeout: 45000,
+    });
+
+    const res = await transporter.sendMail({
+      from: `"${FROM_NAME}" <${FROM_EMAIL}>`,
+      to,
+      subject,
+      html,
+    });
+    logToFile('SMTP messageId=' + (res && res.messageId ? res.messageId : 'n/a'));
+    return { provider: 'smtp', data: res };
+  } catch (e) {
+    errors.push('SMTP: ' + (e.message || String(e)));
+    logToFile('SMTP delivery failed for ' + to + ': ' + (e.message || String(e)));
+  }
+
+  throw new Error('Email delivery failed: ' + (errors.join(' | ') || 'unknown error'));
 }
 
 async function sendSms(to, message) {
@@ -127,10 +176,14 @@ router.post('/send', async (req, res) => {
 
   Otp.create({ identifier: normalized, code, purpose: otpPurpose, expiresAt });
 
+  const isProd = process.env.NODE_ENV === 'production';
+  // Deliver the OTP and report the real outcome so the client never sees a
+  // false "sent" — critical when Brevo blocks the egress IP or SMTP is closed.
+  let deliveryError = null;
   try {
     if (isMail) {
       logToFile('Sending OTP to ' + normalized + ' via email...');
-      await sendEmail(
+      const result = await sendEmail(
         normalized,
         `Your OTP: ${code}`,
         `<div style="font-family:sans-serif;max-width:400px;margin:auto;padding:24px;background:#f9fafb;border-radius:12px">
@@ -140,21 +193,29 @@ router.post('/send', async (req, res) => {
           <p style="color:#666;font-size:14px">Expires in 5 minutes. Ignore if you didn't request this.</p>
         </div>`
       );
-      logToFile('OTP email sent successfully to ' + normalized);
-      return res.json({ ok: true, message: 'OTP sent to email', devOtp: code, method: 'email' });
+      logToFile('OTP email sent successfully to ' + normalized + ' via ' + (result && result.provider ? result.provider : 'email'));
     } else {
       await sendSms(normalized, `Your Trainzo OTP: ${code}`);
-      return res.json({ ok: true, message: 'OTP sent to mobile', devOtp: code, method: 'sms' });
     }
   } catch (err) {
-    logToFile('Delivery failed for ' + normalized + ': ' + err.message);
-    logToFile('DEV OTP for ' + normalized + ': ' + code);
-    if (isMail) {
-      return res.json({ ok: true, message: 'OTP sent to email', devOtp: code, method: 'email' });
-    } else {
-      return res.json({ ok: true, message: 'OTP sent to mobile', devOtp: code, method: 'sms' });
-    }
+    deliveryError = err && err.message ? err.message : String(err);
+    logToFile('Delivery failed for ' + normalized + ': ' + deliveryError);
+    if (!isProd) logToFile('DEV OTP for ' + normalized + ': ' + code);
   }
+
+  if (deliveryError) {
+    return res.status(502).json({
+      error: 'Could not deliver the OTP right now. Please try again in a minute.',
+      detail: isProd ? undefined : deliveryError,
+    });
+  }
+
+  return res.json({
+    ok: true,
+    message: isMail ? 'OTP sent to email' : 'OTP sent to mobile',
+    ...(isProd ? {} : { devOtp: code }),
+    method: isMail ? 'email' : 'sms',
+  });
 });
 
 router.post('/verify', async (req, res) => {

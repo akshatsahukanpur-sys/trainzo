@@ -6,6 +6,7 @@ const router = express.Router();
 const CACHE_TTL_MS = 5 * 60 * 1000;
 const RAPIDAPI_KEY = process.env.RAPIDAPI_KEY;
 const RAPIDAPI_HOST = 'irctc1.p.rapidapi.com';
+const IRCTC_HOST = 'indian-railway-irctc.p.rapidapi.com';
 
 async function fetchFromRapidAPI(path, params) {
   const url = new URL(`https://${RAPIDAPI_HOST}${path}`);
@@ -18,6 +19,51 @@ async function fetchFromRapidAPI(path, params) {
   });
   if (!res.ok) throw new Error(`RapidAPI ${res.status}: ${await res.text()}`);
   return res.json();
+}
+
+async function fetchRailRadarBetweenStations(from, to) {
+  const key = process.env.RAILRADAR_API_KEY;
+  if (!key) throw new Error('RAILRADAR_API_KEY not configured');
+  const url = `https://api.railradar.in/v1/trains/between/${encodeURIComponent(from)}/${encodeURIComponent(to)}`;
+  const res = await fetch(url, {
+    headers: { Authorization: 'Bearer ' + key },
+  });
+  if (!res.ok) throw new Error(`RailRadar ${res.status}: ${await res.text()}`);
+  const json = await res.json();
+  if (!json.success || !json.data || !Array.isArray(json.data.trains)) {
+    throw new Error('RailRadar returned no usable data');
+  }
+  return json.data.trains;
+}
+
+async function fetchIRCTCStatus(trainNumber, date) {
+  const url = new URL(`https://${IRCTC_HOST}/api/trains/v1/train/status`);
+  url.searchParams.set('departure_date', String(date || '').replace(/-/g, ''));
+  url.searchParams.set('isH5', 'true');
+  url.searchParams.set('client', 'web');
+  url.searchParams.set('deviceIdentifier', 'Mozilla Firefox-138.0.0.0');
+  url.searchParams.set('train_number', String(trainNumber));
+  const res = await fetch(url, {
+    headers: {
+      'Content-Type': 'application/json',
+      'x-rapid-api': 'rapid-api-database',
+      'x-rapidapi-host': IRCTC_HOST,
+      'x-rapidapi-key': RAPIDAPI_KEY,
+    },
+  });
+  if (!res.ok) throw new Error(`IRCTC ${res.status}: ${await res.text()}`);
+  const json = await res.json();
+  if (!json.body || !json.body.stations || json.status && json.status.result !== 'success') {
+    throw new Error('IRCTC live status unavailable');
+  }
+  return json.body;
+}
+
+function timeToMinutes(t) {
+  if (!t || !String(t).includes(':')) return null;
+  const [h, m] = String(t).split(':').map((n) => parseInt(n, 10));
+  if (isNaN(h) || isNaN(m)) return null;
+  return h * 60 + m;
 }
 
 function serializeSchedule(doc) {
@@ -185,7 +231,78 @@ router.get('/live-status/:trainNumber', async (req, res) => {
   const trainNumber = req.params.trainNumber;
   const date = req.query.date || new Date().toISOString().slice(0, 10);
 
-  // Try RapidAPI first
+  // Try IRCTC v1 status API first
+  try {
+    const body = await fetchIRCTCStatus(trainNumber, date);
+    const stations = body.stations || [];
+    const currentCode = body.current_station || '';
+    let currentIdx = stations.findIndex((s) => s.stationCode === currentCode);
+    if (currentIdx < 0) currentIdx = stations.length - 1;
+
+    const route = stations.map((stop, i) => {
+      let status = 'upcoming';
+      if (body.terminated) status = 'done';
+      else if (i < currentIdx) status = 'done';
+      else if (i === currentIdx) status = 'here';
+      return {
+        station: stop.stationName || stop.station_name || '',
+        code: stop.stationCode || stop.station_code || '',
+        arr: stop.arrivalTime || '--:--',
+        dep: stop.departureTime || '--:--',
+        halt: stop.haltTime !== null && stop.haltTime !== undefined ? String(stop.haltTime) : '-',
+        dist: Number(stop.distance) || 0,
+        day: Number(stop.dayCount) || 1,
+        status,
+        platform: stop.expected_platform !== null && stop.expected_platform !== undefined ? stop.expected_platform : '',
+      };
+    });
+
+    const here = route[currentIdx] || null;
+
+    let delay = 0;
+    if (here) {
+      const sched = timeToMinutes(here.dep) || timeToMinutes(here.arr);
+      const exp = stations[currentIdx] || {};
+      const actDep = timeToMinutes(exp.actual_departure_time);
+      const actArr = timeToMinutes(exp.actual_arrival_time);
+      const actual = actDep !== null && actDep !== undefined ? actDep : actArr;
+      if (sched !== null && actual !== null && actual !== undefined) {
+        let diff = actual - sched;
+        if (diff > 720) diff -= 1440;
+        if (diff < -720) diff += 1440;
+        delay = Math.max(0, diff);
+      }
+    }
+
+    const isDelayed = delay > 0;
+    const train = TrainSchedule.findByNumber(trainNumber);
+
+    const live = {
+      trainNumber,
+      trainName: train ? train.train_name : ('Train ' + trainNumber),
+      date: String(date).replace(/-/g, ''),
+      status: isDelayed ? 'delayed' : 'ontime',
+      statusText: isDelayed ? `Delayed ${delay}m` : 'On time',
+      delayMinutes: delay,
+      current: { station: here ? here.station : '', code: here ? here.code : '' },
+      route,
+      cachedAt: Date.now(),
+      quotaExhausted: false,
+    };
+    LiveStatusCache.upsert({
+      train_number: live.trainNumber,
+      status: live.status,
+      status_text: live.statusText,
+      current: JSON.stringify(live.current),
+      route: JSON.stringify(live.route),
+      fetched_at: live.cachedAt,
+    });
+    return res.json({ live, source: 'irctc-v1' });
+  } catch (e) {
+    console.error('IRCTC v1 live status error:', e.message);
+  }
+
+  // Try RapidAPI legacy host
   try {
     const apiResult = await fetchFromRapidAPI('/api/v1/liveTrainStatus', { trainNo: trainNumber });
     if (apiResult.status && apiResult.data && apiResult.data.success) {
@@ -327,38 +444,92 @@ router.get('/between-stations', async (req, res) => {
   }
   const date = req.query.date || new Date().toISOString().slice(0, 10);
 
-  // Try local DB first
+  const seen = new Set();
+  const result = [];
+
+  const pushLocal = (row) => {
+    const s = pickStatus(row.train_number, date);
+    const sch = TrainSchedule.findByNumber(row.train_number);
+    let type = '';
+    let duration = '';
+    let runDays = null;
+    let classes = [];
+    if (sch) {
+      type = sch.type || '';
+      duration = sch.duration || '';
+      runDays = sch.run_days || null;
+      try { classes = Array.isArray(sch.classes) ? sch.classes : JSON.parse(sch.classes || '[]'); } catch (e) { classes = []; }
+    }
+    result.push({
+      trainNumber: row.train_number,
+      trainName: sch ? sch.train_name : row.train_number,
+      type: type,
+      from: row.from_name,
+      to: row.to_name,
+      fromCode: row.from_code,
+      toCode: row.to_code,
+      departure: row.departure,
+      arrival: row.arrival,
+      duration: duration,
+      runDays: runDays,
+      classes: classes,
+      status: s.status,
+      delayMinutes: s.delay,
+      statusText: s.status === 'ontime' ? 'On time' : 'Delayed ' + s.delay + 'm',
+    });
+  };
+
+  // Live source first (complete, up-to-date list)
+  try {
+    const live = await fetchRailRadarBetweenStations(from, to);
+    for (const item of live) {
+      const t = item.train || {};
+      const f = item.from || {};
+      const tc = item.to || {};
+      if (!t.number || seen.has(t.number)) continue;
+      seen.add(t.number);
+      const s = pickStatus(t.number, date);
+      const mins = parseInt(item.duration, 10);
+      const hh = String(Math.floor((mins || 0) / 60)).padStart(2, '0');
+      const mm = String((mins || 0) % 60).padStart(2, '0');
+      result.push({
+        trainNumber: t.number,
+        trainName: t.name || t.number,
+        type: t.type || '',
+        from: f.name || from,
+        to: tc.name || to,
+        fromCode: f.code || from,
+        toCode: tc.code || to,
+        departure: f.departure || '--:--',
+        arrival: tc.arrival || '--:--',
+        duration: Number.isFinite(mins) ? hh + ':' + mm + ' hrs' : '',
+        runDays: Array.isArray(t.runDays) ? t.runDays : null,
+        classes: [],
+        status: s.status,
+        delayMinutes: s.delay,
+        statusText: s.status === 'ontime' ? 'On time' : 'Delayed ' + s.delay + 'm',
+      });
+    }
+  } catch (e) {
+    console.error('RailRadar between-stations unavailable, using local only:', e.message);
+  }
+
+  // Local DB fallback/enrichment for trains the live source may not include
   const routeStationCount = TrainRouteStation.count();
   if (routeStationCount > 0) {
     const matches = TrainRouteStation.findBetweenStations(from, to);
-    if (matches.length > 0) {
-      const result = matches.map((row) => {
-        const s = pickStatus(row.train_number, date);
-        return {
-          trainNumber: row.train_number,
-          trainName: row.from_name,
-          type: '',
-          from: row.from_name,
-          to: row.to_name,
-          fromCode: row.from_code,
-          toCode: row.to_code,
-          departure: row.departure,
-          arrival: row.arrival,
-          duration: '',
-          runDays: '',
-          classes: [],
-          status: s.status,
-          delayMinutes: s.delay,
-          statusText: s.status === 'ontime' ? 'On time' : 'Delayed ' + s.delay + 'm',
-        };
-      });
-      result.sort((a, b) => (a.departure || '99:99').localeCompare(b.departure || '99:99'));
-      return res.json({ trains: result, source: 'local' });
+    for (const row of matches) {
+      if (seen.has(row.train_number)) continue;
+      seen.add(row.train_number);
+      pushLocal(row);
     }
   }
 
-  // Return empty if no data available
-  res.json({ trains: [], source: 'none' });
+  if (!result.length) {
+    return res.json({ trains: [], source: 'none' });
+  }
+  result.sort((a, b) => (a.departure || '99:99').localeCompare(b.departure || '99:99'));
+  res.json({ trains: result, source: 'mixed' });
 });
 
 router.get('/stations/search', async (req, res) => {

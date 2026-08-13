@@ -1,4 +1,4 @@
-/* ————————— Trainzo App Entry: Sidebar + Topbar + Init ————————— */
+/* ————————— Trainzo App Entry: Stitch glass-nav chrome + Init ————————— */
 
 function esc(str) {
   const d = document.createElement('div');
@@ -7,7 +7,7 @@ function esc(str) {
 }
 
 /* --- Theme --- */
-function getTheme() { try { return localStorage.getItem('trainzo-theme') || 'light'; } catch { return 'light'; } }
+function getTheme() { try { return localStorage.getItem('trainzo-theme') || 'dark'; } catch { return 'dark'; } }
 function setTheme(theme) {
   try { localStorage.setItem('trainzo-theme', theme); } catch {}
   document.documentElement.setAttribute('data-theme', theme);
@@ -19,127 +19,125 @@ function toggleTheme() {
 }
 function applyTheme() { setTheme(getTheme()); }
 
-function renderSidebar() {
-  const current = window.RailRouter.current || 'landing';
-  const user = window.RailAPI.userStore.get();
+const NAV_ITEMS = [
+  { label: 'PNR Status', path: '/pnr', page: 'pnr' },
+  { label: 'Schedule', path: '/schedule', page: 'schedule' },
+  { label: 'Routes', path: '/between', page: 'betweenStations' },
+  { label: 'Live Status', path: '/live', page: 'liveStatus' },
+  { label: 'Dashboard', path: '/dashboard', page: 'dashboard' }
+];
 
-  const navItems = [
-    { page: 'landing', label: 'Home', icon: '<path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/>' },
-    { page: 'liveStatus', label: 'Live Status', icon: '<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>' },
-    { page: 'pnr', label: 'PNR', icon: '<rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 12h4m-4 4h8"/>' },
-    { page: 'schedule', label: 'Schedule', icon: '<rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>' },
-    { page: 'betweenStations', label: 'Routes', icon: '<path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13a7 7 0 0 0-7-7z"/><circle cx="12" cy="9" r="2.5"/>' },
-  ];
+const SUN_ICON =
+  '<svg class="nav-ico" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></path></svg>';
+const BURGER_ICON =
+  '<svg class="nav-ico" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></path></svg>';
 
-  if (user) {
-    navItems.push({ page: 'dashboard', label: 'Dashboard', icon: '<rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/>' });
-  }
+const LOGO = 'css/logo.png';
 
-  let navHtml = '';
-  navItems.forEach((item) => {
-    const active = current === item.page ? ' active' : '';
-    navHtml += '<button class="sidebar-nav-item' + active + '" onclick="window.RailRouter.navigate(\'/' + (item.page === 'landing' ? '' : item.page === 'liveStatus' ? 'live' : item.page === 'pnr' ? 'pnr' : item.page === 'schedule' ? 'schedule' : item.page === 'betweenStations' ? 'between' : 'dashboard') + '\')">' +
-      '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + item.icon + '</svg>' +
-      '<span>' + item.label + '</span>' +
-    '</button>';
-  });
+function glassNavLogo() {
+  return '<img src="' + LOGO + '" alt="Trainzo">';
+}
 
-  const theme = getTheme();
-  const sunIcon = '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>';
-  const moonIcon = '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>';
-
-  const html = '<div class="sidebar">' +
-     '<div class="sidebar-logo"><img src="css/image.png" alt="Trainzo"><span>Trainzo</span></div>' +
-    '<nav class="sidebar-nav">' + navHtml + '</nav>' +
-    '<div class="sidebar-footer">' +
-      '<button class="sidebar-nav-item theme-toggle" id="theme-toggle" title="Toggle light/dark mode">' +
-        '<span class="theme-icon">' + (theme === 'dark' ? moonIcon : sunIcon) + '</span>' +
-        '<span>' + (theme === 'dark' ? 'Dark mode' : 'Light mode') + '</span>' +
-      '</button>' +
-      (user
-        ? '<button class="sidebar-nav-item" onclick="window.RailAPI.tokenStore.clear();window.RailAPI.userStore.set(null);window.RailRouter.navigate(\'/\')">' +
-          '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>' +
-          '<span>Log out</span></button>'
-        : '<button class="sidebar-nav-item" onclick="window.RailRouter.navigate(\'/login\')">' +
-          '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1 2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/></svg>' +
-          '<span>Log in</span></button>') +
-    '</div>' +
-  '</div>';
-
-  const container = document.getElementById('sidebar-container');
-  if (container) {
-    container.innerHTML = html;
-    const btn = container.querySelector('#theme-toggle');
-    if (btn) btn.addEventListener('click', () => {
-      const next = toggleTheme();
-      const iconSpan = btn.querySelector('.theme-icon');
-      const labelSpan = btn.querySelector('span:not(.theme-icon)');
-      const sunIcon = '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>';
-      const moonIcon = '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>';
-      if (iconSpan) iconSpan.innerHTML = next === 'dark' ? moonIcon : sunIcon;
-      if (labelSpan) labelSpan.textContent = next === 'dark' ? 'Dark mode' : 'Light mode';
-    });
-  }
+function trainLogoMark() {
+  return '<svg class="nav-mark" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></path></svg>';
 }
 
 function renderTopbar() {
-  const user = window.RailAPI.userStore.get();
   const topbarEl = document.getElementById('topbar');
   if (!topbarEl) return;
   topbarEl.classList.add('topbar');
 
-  const active = (page) => window.RailRouter.current === page ? ' active' : '';
+  const current = window.RailRouter.current || 'landing';
 
-  topbarEl.innerHTML = '<div class="topbar-inner">' +
-    '<div class="brand-row">' +
-       '<div class="brand-logo-wrap"><img src="css/image.png" alt="Trainzo"></div>' +
-      '<div class="brand-copy"><div class="brand-name">Trainzo</div><div class="brand-tag">Smarter railway journeys</div></div>' +
-    '</div>' +
-    '<div class="nav-wrap">' +
-      '<button class="topnav-link' + active('landing') + '" onclick="window.RailRouter.navigate(\'/\')">Home</button>' +
-      '<button class="topnav-link' + active('liveStatus') + '" onclick="window.RailRouter.navigate(\'/live\')">Live</button>' +
-      '<button class="topnav-link' + active('pnr') + '" onclick="window.RailRouter.navigate(\'/pnr\')">PNR</button>' +
-      '<button class="topnav-link' + active('schedule') + '" onclick="window.RailRouter.navigate(\'/schedule\')">Schedule</button>' +
-      '<button class="topnav-link' + active('betweenStations') + '" onclick="window.RailRouter.navigate(\'/between\')">Routes</button>' +
-    '</div>' +
-    '<div class="topbar-actions">' +
-      '<div class="topbar-search">' +
-        '<input id="global-search" type="search" placeholder="Search train number, PNR or station" autocomplete="off">' +
-        '<button id="global-search-btn" class="btn btn-primary" type="button">Search</button>' +
+  const navHtml = NAV_ITEMS.map(function (item) {
+    const active = current === item.page ? ' class="nav-link is-active"' : ' class="nav-link"';
+    return '<a' + active + ' onclick="window.RailRouter.navigate(\'' + item.path + '\');return false;" href="#' + item.path + '">' + item.label + '</a>';
+  }).join('');
+
+  topbarEl.innerHTML =
+    '<header class="gnav">' +
+      '<div class="gnav-inner">' +
+        '<a class="gnav-logo" onclick="window.RailRouter.navigate(\'/\');return false;" href="#/">' + glassNavLogo() + '</a>' +
+        '<nav class="gnav-nav">' + navHtml + '</nav>' +
+        '<div class="gnav-actions">' +
+          '<a class="gnav-login" onclick="window.RailRouter.navigate(\'/login\');return false;" href="#/login">Login</a>' +
+          '<a class="gnav-signup" onclick="window.RailRouter.navigate(\'/signup\');return false;" href="#/signup">Sign Up</a>' +
+        '</div>' +
+        '<button class="gnav-burger" id="gnav-burger" type="button" aria-label="Menu">' + BURGER_ICON + '</button>' +
       '</div>' +
-      '<button class="btn btn-ghost" id="theme-toggle-button" type="button">' + (getTheme() === 'dark' ? 'Light Mode' : 'Dark Mode') + '</button>' +
-      (user ? '<button class="btn btn-primary" onclick="window.RailRouter.navigate(\'/dashboard\')">' + esc(user.name ? user.name.split(' ')[0] : (user.email || user.mobile || 'Account')) + '</button>' : '<button class="btn btn-primary" onclick="window.RailRouter.navigate(\'/login\')">Login</button>') +
-    '</div>' +
-  '</div>';
+      '<div class="gnav-mobile" id="gnav-mobile">' +
+        navHtml +
+        '<div class="gnav-mobile-auth">' +
+          '<a class="gnav-login" onclick="window.RailRouter.navigate(\'/login\');return false;" href="#/login">Login</a>' +
+          '<a class="gnav-signup" onclick="window.RailRouter.navigate(\'/signup\');return false;" href="#/signup">Sign Up</a>' +
+        '</div>' +
+      '</div>' +
+    '</header>';
 
-  const searchInput = document.getElementById('global-search');
-  const searchButton = document.getElementById('global-search-btn');
-  function handleSearch() {
-    const value = searchInput ? searchInput.value.trim() : '';
-    if (!value) return;
-    if (/^\d{10}$/.test(value)) window.RailRouter.navigate('/pnr?pnr=' + value);
-    else if (/^\d{5}$/.test(value)) window.RailRouter.navigate('/live?train=' + value);
-    else window.RailRouter.navigate('/');
+  const burger = document.getElementById('gnav-burger');
+  const mobile = document.getElementById('gnav-mobile');
+  if (burger && mobile) {
+    burger.addEventListener('click', () => {
+      const open = mobile.classList.toggle('is-open');
+      burger.innerHTML = open
+        ? '<svg class="nav-ico" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></path></svg>'
+        : BURGER_ICON;
+    });
   }
+}
 
-  if (searchButton) searchButton.addEventListener('click', handleSearch);
-  if (searchInput) searchInput.addEventListener('keydown', (event) => { if (event.key === 'Enter') handleSearch(); });
+function renderFooter() {
+  const footerEl = document.getElementById('site-footer-container');
+  if (!footerEl) return;
 
-  const themeButton = document.getElementById('theme-toggle-button');
-  if (themeButton) themeButton.addEventListener('click', () => {
-    const next = toggleTheme();
-    themeButton.textContent = next === 'dark' ? 'Light Mode' : 'Dark Mode';
-  });
+  const links = [
+    { label: 'Home', path: '/' },
+    { label: 'PNR Status', path: '/pnr' },
+    { label: 'Schedule', path: '/schedule' },
+    { label: 'Routes', path: '/between' },
+    { label: 'Live Status', path: '/live' }
+  ];
+
+  footerEl.innerHTML =
+    '<footer class="gnav-footer">' +
+      '<div class="gnav-footer-inner">' +
+        '<div class="gnav-footer-logo">' +
+          '<span class="gnav-footer-mark">' + glassNavLogo() + '</span>' +
+          '<span class="gnav-footer-brand">Trainzo</span>' +
+        '</div>' +
+        '<nav class="gnav-footer-nav">' +
+          links.map(function (l) {
+            return '<a onclick="window.RailRouter.navigate(\'' + l.path + '\');return false;" href="#' + l.path + '">' + l.label + '</a>';
+          }).join('') +
+        '</nav>' +
+        '<div class="gnav-footer-legal">' +
+          '<a href="#" onclick="return false;">Privacy</a><a href="#" onclick="return false;">Terms</a>' +
+          '<span>© ' + new Date().getFullYear() + ' Trainzo</span>' +
+        '</div>' +
+      '</div>' +
+    '</footer>';
 }
 
 function initApp() {
-  applyTheme();
-  window.app = { go(path) { window.RailRouter.navigate(path); } };
-  window.RailRouter.init();
-  renderSidebar();
+  try {
+    applyTheme();
+    window.app = { go(path) { window.RailRouter.navigate(path); } };
+    window.RailRouter.init();
+    renderFooter();
+  } catch (e) {
+    console.error('Init error:', e);
+    var app = document.getElementById('app');
+    if (app) {
+      app.innerHTML = '<div style="padding:40px;text-align:center;color:#dc2626;">' +
+        '<h2>Loading error</h2><p>' + (e.message || 'Unknown error') + '</p>' +
+        '<button onclick="location.reload()" style="margin-top:16px;padding:8px 16px;background:#e05200;color:#fff;border:none;border-radius:6px;cursor:pointer;">Reload</button>' +
+        '</div>';
+    }
+  }
 }
 
-window.addEventListener('DOMContentLoaded', initApp);
-window.addEventListener('hashchange', () => {
-  renderSidebar();
-});
+if (document.readyState === 'loading') {
+  window.addEventListener('DOMContentLoaded', initApp);
+} else {
+  initApp();
+}

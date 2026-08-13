@@ -1,4 +1,5 @@
 /* ————————— Live Train Status Page ————————— */
+/* Stitch prototype replica: dark navy glassmorphism */
 
 window.RailPages = window.RailPages || {};
 
@@ -8,28 +9,49 @@ window.RailPages.liveStatus = function (app) {
   const dateValue = params.get('date') || new Date().toISOString().slice(0, 10);
 
   let html = '';
-  html += '<div class="page">';
-  html += '<div class="page-header"><h1>Live Train Status</h1><p>Real-time tracking for any train</p></div>';
+  html += '<div class="pri-tools">';
 
-  html += '<div style="max-width:560px;margin-bottom:var(--sp-5);">';
-  html += '<div class="search-bar">';
-  html += '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>';
-  html += '<input type="text" id="live-train-input" placeholder="Enter train number (e.g. 12951)" value="' + esc(trainNumber) + '">';
-  html += '<input type="date" id="live-date-input" value="' + esc(dateValue) + '" style="background:var(--bg-elevated);border:1px solid var(--border-default);border-radius:var(--r-sm);color:var(--text-primary);padding:var(--sp-1) var(--sp-2);font-family:inherit;font-size:var(--text-sm);">';
-  html += '</div>';
-  html += '</div>';
+  // Hero
+  html += '<section class="pri-hero">';
+  html += '<div class="pri-eyebrow green"><span class="pri-dot pulse"></span> Live Tracking</div>';
+  html += '<h1>Live Train Status</h1>';
+  html += '<p>Real-time location and delay information for any train</p>';
+  html += '</section>';
 
-  html += '<div class="status-result"></div>';
+  // Search card
+  html += '<section class="pri-card pri-search">';
+  html += '<form id="live-form" class="pri-row" style="align-items:flex-end;">';
+  html += '<div style="flex:1 1 280px;min-width:220px;">';
+  html += '<label class="pri-label" for="live-train-input">Train Number</label>';
+  html += '<input class="pri-input" id="live-train-input" type="text" placeholder="Enter Train Number (e.g., 12301)" value="' + esc(trainNumber) + '">';
+  html += '</div>';
+  html += '<div style="flex:0 0 180px;">';
+  html += '<label class="pri-label" for="live-date-input">Travel Date</label>';
+  html += '<input class="pri-input" id="live-date-input" type="date" value="' + esc(dateValue) + '" style="min-width:170px;">';
+  html += '</div>';
+  html += '<button class="pri-btn green" type="submit">Track Now</button>';
+  html += '</form>';
+  html += '<p class="pri-try">Try: <a href="#/live?train=12951">12951</a> (Mumbai Rajdhani) · <a href="#/live?train=12301">12301</a> (Howrah Rajdhani)</p>';
+  html += '</section>';
+
+  // Results
+  html += '<div id="live-result"></div>';
   html += '</div>';
 
   app.innerHTML = html;
 
-  const resultEl = app.querySelector('.status-result');
+  const resultEl = app.querySelector('#live-result');
 
-  document.getElementById('live-train-input')?.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' && e.target.value.trim()) {
-      window.RailRouter.navigate('/live?train=' + e.target.value.trim() + '&date=' + dateValue);
+  app.querySelector('#live-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const val = app.querySelector('#live-train-input').value.trim();
+    if (!val) return;
+    if (!/^\d{5}$/.test(val)) {
+      window.RailComponents.Toast.error('Please enter a valid 5-digit train number');
+      return;
     }
+    window.RailAPI.addHistory(val, 'train').catch(() => {});
+    window.RailRouter.navigate('/live?train=' + val + '&date=' + dateValue);
   });
 
   if (trainNumber) loadLiveStatus(trainNumber, dateValue, resultEl);
@@ -39,54 +61,119 @@ let currentLiveReq = null;
 
 async function loadLiveStatus(trainNumber, date, resultEl) {
   currentLiveReq = trainNumber + '|' + date;
-  resultEl.innerHTML = '<div class="skeleton" style="height:200px;margin-bottom:var(--sp-3);"></div><div class="skeleton" style="height:120px;"></div>';
+  resultEl.innerHTML =
+    '<div class="pri-skeleton" style="height:180px;margin-bottom:18px;"></div>' +
+    '<div class="pri-skeleton" style="height:300px;"></div>';
   try {
     const data = await window.RailAPI.getLiveStatus(trainNumber, date);
     if (currentLiveReq !== trainNumber + '|' + date) return;
     const live = data.live;
-
-    let html = '';
-    html += '<div class="glass-card" style="padding:var(--sp-5);margin-bottom:var(--sp-4);">';
-    html += '<div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:var(--sp-3);">';
-    html += '<div>';
-    html += '<div style="font-size:var(--text-lg);font-weight:var(--weight-semibold);color:var(--text-primary);">' + esc(live.trainNumber) + ' — ' + esc(live.trainName) + '</div>';
-    html += '<div style="font-size:var(--text-sm);color:var(--text-muted);margin-top:var(--sp-1);">' + esc(live.date) + '</div>';
-    html += '</div>';
-    html += window.RailComponents.renderStatusBadge(live.status, live.statusText);
-    html += '</div>';
-
-    if (live.route && live.route.length > 0) {
-      html += '<div style="margin-top:var(--sp-5);">';
-      html += '<div style="font-size:var(--text-sm);font-weight:var(--weight-medium);color:var(--text-secondary);margin-bottom:var(--sp-3);">JOURNEY PROGRESS</div>';
-      html += window.RailComponents.LiveTimeline.render(live);
-      html += '</div>';
-    }
-
-    html += '<div style="margin-top:var(--sp-3);font-size:var(--text-xs);color:var(--text-muted);text-align:center;">Last updated: ' + new Date(live.cachedAt || Date.now()).toLocaleTimeString() + '</div>';
-    html += '</div>';
-
-    if (live.route && live.route.length > 0) {
-      html += '<div class="glass-card" style="padding:var(--sp-5);">';
-      html += '<div style="font-size:var(--text-sm);font-weight:var(--weight-medium);color:var(--text-secondary);margin-bottom:var(--sp-3);">STATION DETAILS</div>';
-      html += '<table class="data-table"><thead><tr><th>#</th><th>Station</th><th>Code</th><th>Arrival</th><th>Departure</th><th>Halt</th></tr></thead><tbody>';
-      live.route.forEach((stop, i) => {
-        const isCurrent = stop.status === 'here';
-        const rowStyle = isCurrent ? ' style="background:var(--accent-soft);color:var(--text-primary);"' : '';
-        html += '<tr' + rowStyle + '>';
-        html += '<td>' + (i + 1) + '</td>';
-        html += '<td>' + esc(stop.station || stop.station_name || '') + '</td>';
-        html += '<td>' + esc(stop.code || stop.station_code || '') + '</td>';
-        html += '<td>' + esc(window.RailComponents.formatTime(stop.arr)) + '</td>';
-        html += '<td>' + esc(window.RailComponents.formatTime(stop.dep)) + '</td>';
-        html += '<td>' + esc(stop.halt || '-') + '</td>';
-        html += '</tr>';
-      });
-      html += '</tbody></table>';
-      html += '</div>';
-    }
-
-    resultEl.innerHTML = html;
+    resultEl.innerHTML = renderLive(live);
   } catch (e) {
-    resultEl.innerHTML = '<div class="glass-card" style="padding:var(--sp-5);text-align:center;color:var(--danger);">⚠ ' + esc(e.message) + '</div>';
+    resultEl.innerHTML = '<div class="pri-card" style="padding:26px;"><div class="pri-error">⚠ ' + esc(e.message) + '</div></div>';
   }
+}
+
+function renderLive(live) {
+  const route = live.route || [];
+  const total = route.length;
+  let doneCount = 0;
+  let hereIndex = -1;
+  route.forEach((s, i) => {
+    if (s.status === 'done') doneCount++;
+    if (s.status === 'here') hereIndex = i;
+  });
+  const pct = total ? Math.min(100, Math.round(((doneCount + (hereIndex >= 0 ? 1 : 0)) / total) * 100)) : 0;
+  const here = hereIndex >= 0 ? route[hereIndex] : null;
+  const next = route.find((s) => !s.status || s.status === 'upcoming') || null;
+  const origin = route[0];
+  const dest = route[total - 1];
+  const delay = Number(live.delayMinutes) || 0;
+  const isLate = delay > 0;
+  const expectedArr = (here && here.arr) ? here.arr : (dest && dest.arr ? dest.arr : '--:--');
+  const expectedDay = here && here.day ? (Number(here.day) > 1 ? ' (+' + (Number(here.day) - 1) + ' day)' : '') : (dest && dest.day && Number(dest.day) > 1 ? ' (+' + (Number(dest.day) - 1) + ' day)' : '');
+  const updated = live.cachedAt ? new Date(Number(live.cachedAt)).toLocaleTimeString() : new Date().toLocaleTimeString();
+
+  let html = '';
+
+  // Overview card
+  html += '<section class="pri-card pri-card-inner">';
+  html += '<div class="pri-card-head">';
+  html += '<div>';
+  html += '<h2>' + esc(live.trainName) + '</h2>';
+  html += '<p class="pri-sub">Train #' + esc(live.trainNumber) + ' · ' + esc(live.date) + '</p>';
+  html += '</div>';
+  html += '<span class="pri-chip green"><span class="pulse"></span> ' + esc(isLate ? 'RUNNING' : 'LIVE') + '</span>';
+  html += '</div>';
+
+  // Status grid
+  html += '<div class="pri-grid3">';
+  html += '<div class="pri-stat">';
+  html += '<div class="t">Current Station</div>';
+  html += '<div class="v">' + esc(here ? here.station : '—') + '</div>';
+  html += '<div class="s orange">' + esc(here && here.code ? here.code : '') + '</div>';
+  html += '</div>';
+  html += '<div class="pri-stat delay">';
+  html += '<div class="t">Delay</div>';
+  html += isLate
+    ? '<div class="big">+' + delay + '</div><div class="small">minutes late</div>'
+    : '<div class="v green" style="font-size:20px;">On time</div><div class="s">0 min</div>';
+  html += '</div>';
+  html += '<div class="pri-stat">';
+  html += '<div class="t">Next Station</div>';
+  html += '<div class="v">' + esc(next ? next.station : '—') + '</div>';
+  html += '<div class="s green">' + esc(next && next.code ? next.code : '') + '</div>';
+  html += '</div>';
+  html += '</div>';
+
+  // Progress
+  html += '<div class="pri-progress">';
+  html += '<div class="pri-progress-labels"><span>' + esc(origin ? origin.station + ' (' + origin.code + ')' : 'Origin') + '</span><b>' + pct + '%</b><span>' + esc(dest ? dest.station + ' (' + dest.code + ')' : 'Dest') + '</span></div>';
+  html += '<div class="pri-track"><div class="pri-fill" style="width:' + pct + '%;"></div>';
+  html += '<div class="pri-marker" style="left:' + pct + '%;"><svg fill="none" height="10" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" viewBox="0 0 24 24" width="10" xmlns="http://www.w3.org/2000/svg"><rect height="16" rx="2" ry="2" width="16" x="4" y="3"></rect><path d="M4 11h16"></path><path d="M12 3v8"></path></svg></div>';
+  html += '</div>';
+  html += '<div class="pri-card-foot" style="border-top:none;margin-top:14px;padding-top:0;">';
+  html += '<span>Expected Arrival: <strong>' + esc(expectedArr) + '</strong>' + esc(expectedDay) + '</span>';
+  html += '<span>Last updated: <strong>' + esc(updated) + '</strong></span>';
+  html += '</div>';
+  html += '</div>';
+  html += '</section>';
+
+  // Station timeline
+  html += '<section class="pri-card" style="margin-top:22px;overflow:hidden;">';
+  html += '<div class="pri-card-inner pri-card-tight" style="border-bottom:1px solid var(--pri-line);padding:20px 24px;"><h3 style="font-size:19px;font-weight:700;color:#fff;margin:0;letter-spacing:-0.01em;">Station-wise Status</h3></div>';
+  if (total === 0) {
+    html += '<div class="pri-empty">No route data</div>';
+  } else {
+    html += '<ul class="pri-station-list">';
+    route.forEach((stop, i) => {
+      const isHere = stop.status === 'here';
+      const isDone = stop.status === 'done';
+      const cls = isHere ? 'here' : isDone ? 'done' : 'next';
+      html += '<li class="pri-station ' + cls + '">';
+      html += '<div class="pri-dot"></div>';
+      html += '<div class="pri-station-inner">';
+      html += '<div class="pri-station-left">';
+      html += '<span class="name">' + esc(stop.station || stop.station_name || '') + '</span>';
+      html += '<span class="cd">' + esc(stop.code || stop.station_code || '') + '</span>';
+      if (isHere) html += '<span class="pri-here-tag">HERE</span>';
+      html += '</div>';
+      html += '<div class="pri-station-right">';
+      if (stop.arr) {
+        html += '<div class="arr">Arr: ' + esc(stop.arr) + '</div>';
+      } else if (stop.dep) {
+        html += '<div class="arr">Dep: ' + esc(stop.dep) + '</div>';
+      } else {
+        html += '<div class="arr" style="color:var(--pri-muted);">Arr: --</div>';
+      }
+      if (isHere && isLate) html += '<div class="dly">+' + delay + ' min</div>';
+      html += '</div>';
+      html += '</div>';
+      html += '</li>';
+    });
+    html += '</ul>';
+  }
+  html += '</section>';
+
+  return html;
 }

@@ -1,5 +1,5 @@
 const express = require('express');
-const { User, UserHistory, SavedTrain, TrainSchedule } = require('../models');
+const { User, UserHistory, SavedTrain, SavedPnr, TrainSchedule } = require('../models');
 const { requireAuth } = require('../middleware/auth');
 
 const router = express.Router();
@@ -71,6 +71,35 @@ router.post('/save-train', async (req, res) => {
 router.delete('/save-train/:trainNumber', async (req, res) => {
   const result = SavedTrain.deleteOne({ userId: req.user.id, trainNumber: req.params.trainNumber });
   if (!result || result.changes === 0) return res.status(404).json({ error: 'Saved train not found' });
+  res.status(204).end();
+});
+
+router.get('/save-pnr', async (req, res) => {
+  const saved = SavedPnr.find(req.user.id);
+  const pnrs = saved.map((s) => {
+    let data = null;
+    try { data = s.data ? JSON.parse(s.data) : null; } catch (e) { data = null; }
+    return { pnr: s.pnr, data, createdAt: s.created_at };
+  });
+  res.json({ pnrs });
+});
+
+router.post('/save-pnr', async (req, res) => {
+  const { pnr, data } = req.body || {};
+  if (!pnr || !/^\d{10}$/.test(String(pnr))) {
+    return res.status(400).json({ error: 'A valid 10-digit pnr is required' });
+  }
+  SavedPnr.create({
+    userId: req.user.id,
+    pnr: String(pnr),
+    data: data ? JSON.stringify(data) : null,
+  });
+  res.status(201).json({ ok: true });
+});
+
+router.delete('/save-pnr/:pnr', async (req, res) => {
+  const result = SavedPnr.deleteOne({ userId: req.user.id, pnr: req.params.pnr });
+  if (!result || result.changes === 0) return res.status(404).json({ error: 'Saved PNR not found' });
   res.status(204).end();
 });
 
